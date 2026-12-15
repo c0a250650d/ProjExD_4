@@ -72,6 +72,8 @@ class Bird(pg.sprite.Sprite):
         self.rect = self.image.get_rect()
         self.rect.center = xy
         self.speed = 10
+        self.state = "normal"  # Normal or hyper
+        self.hyper_life = 0  # Remaining hyper frames
 
     def change_img(self, num: int, screen: pg.Surface):
         """
@@ -98,7 +100,17 @@ class Bird(pg.sprite.Sprite):
             self.rect.move_ip(-self.speed*sum_mv[0], -self.speed*sum_mv[1])
         if not (sum_mv[0] == 0 and sum_mv[1] == 0):
             self.dire = tuple(sum_mv)
+
+        # Hyper mode image and timer
+        if self.state == "hyper":
+            self.image = pg.transform.laplacian(self.imgs[self.dire])
+            self.hyper_life -= 1
+            if self.hyper_life <= 0:
+                self.state = "normal"
+                self.image = self.imgs[self.dire]
+        elif sum_mv != [0, 0]:
             self.image = self.imgs[self.dire]
+
         screen.blit(self.image, self.rect)
 
 
@@ -400,6 +412,14 @@ def main():
                 if score.value > 20:
                     score.value -= 20
                     emp = EMP(emys, bombs, screen)
+
+            # Activate hyper mode
+            if event.type == pg.KEYDOWN and event.key == pg.K_RSHIFT:
+                if score.value > 100 and bird.state == "normal":
+                    bird.state = "hyper"
+                    bird.hyper_life = 500
+                    score.value -= 100
+
         screen.blit(bg_img, [0, 0])
 
         if key_lst[pg.K_s] and score.value > 50 and len(shields) == 0:
@@ -429,6 +449,10 @@ def main():
 
         for bomb in pg.sprite.spritecollide(bird, bombs, True):  # こうかとんと衝突した爆弾リスト
             if bomb.state == "inactive":
+                continue
+            if bird.state == "hyper":
+                exps.add(Explosion(bomb, 50))
+                score.value += 1
                 continue
             life.num -= 1
             if life.num <= 0:
