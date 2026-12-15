@@ -271,6 +271,60 @@ class Score:
         screen.blit(self.image, self.rect)
 
 
+class Shield(pg.sprite.Sprite):
+    """
+    防御壁を出現させるクラス
+    """
+    def __init__(self, bird: Bird, life: int):
+        """
+        追従する壁の作成
+        引数1 bird こうかとん
+        引数2 life 発生時間
+        """
+        super().__init__()
+        self.bird = bird
+        self.life = life
+        width = 20
+        height = int(bird.rect.height * 2)
+        base_image = pg.Surface((width, height))
+        pg.draw.rect(base_image, (0, 0, 255), pg.Rect(0, 0, width, height))
+        base_image.set_colorkey((0, 0, 0))
+        vx, vy = bird.dire
+        angle = math.degrees(math.atan2(-vy, vx))
+        self.image = pg.transform.rotozoom(base_image, angle, 1.0)
+        self.image.set_colorkey((0, 0, 0))
+        norm = math.hypot(vx, vy)
+        dx = vx / norm if norm != 0 else 1.0
+        dy = vy / norm if norm != 0 else 0.0
+        cx = bird.rect.centerx + dx * bird.rect.width
+        cy = bird.rect.centery + dy * bird.rect.height
+        self.rect = self.image.get_rect(center=(cx, cy))
+
+    def update(self):
+        vx, vy = self.bird.dire
+        angle = math.degrees(math.atan2(-vy, vx))
+
+        width = 20
+        height = int(self.bird.rect.height * 2)
+        base_image = pg.Surface((width, height))
+        pg.draw.rect(base_image, (0, 0, 255), pg.Rect(0, 0, width, height))
+        base_image.set_colorkey((0, 0, 0))
+
+        self.image = pg.transform.rotozoom(base_image, angle, 1.0)
+        self.image.set_colorkey((0, 0, 0))
+
+        norm = math.hypot(vx, vy)
+        dx = vx / norm if norm != 0 else 1.0
+        dy = vy / norm if norm != 0 else 0.0
+        cx = self.bird.rect.centerx + dx * self.bird.rect.width
+        cy = self.bird.rect.centery + dy * self.bird.rect.height
+        self.rect = self.image.get_rect(center=(cx, cy))
+
+        self.life -= 1
+        if self.life < 0:
+            self.kill()
+
+
 class EMP:
     """
     電磁パルスに関するクラス
@@ -298,7 +352,7 @@ class EMP:
 def main():
     pg.display.set_caption("真！こうかとん無双")
     screen = pg.display.set_mode((WIDTH, HEIGHT))
-    bg_img = pg.image.load(f"fig/pg_bg.jpg")
+    bg_img = pg.image.load(f"fig/pg_bg.png")
     score = Score()
 
     bird = Bird(3, (900, 400))
@@ -306,6 +360,7 @@ def main():
     beams = pg.sprite.Group()
     exps = pg.sprite.Group()
     emys = pg.sprite.Group()
+    shields = pg.sprite.Group()
 
     emp = None
 
@@ -329,6 +384,10 @@ def main():
                     emp = EMP(emys, bombs, screen)
         screen.blit(bg_img, [0, 0])
 
+        if key_lst[pg.K_s] and score.value > 50 and len(shields) == 0:
+            shields.add(Shield(bird, 400))
+            score.value -= 50
+
         if tmr%200 == 0:  # 200フレームに1回，敵機を出現させる
             emys.add(Enemy())
 
@@ -346,6 +405,10 @@ def main():
             exps.add(Explosion(bomb, 50))  # 爆発エフェクト
             score.value += 1  # 1点アップ
 
+        for bomb in pg.sprite.groupcollide(bombs, shields, True, False).keys():
+            exps.add(Explosion(bomb, 50))  
+            score.value += 1
+
         for bomb in pg.sprite.spritecollide(bird, bombs, True):  # こうかとんと衝突した爆弾リスト
             if bomb.state == "inactive":
                 continue
@@ -362,6 +425,8 @@ def main():
         emys.draw(screen)
         bombs.update()
         bombs.draw(screen)
+        shields.update()
+        shields.draw(screen)
         exps.update()
         exps.draw(screen)
         score.update(screen)
