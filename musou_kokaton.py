@@ -34,6 +34,8 @@ def calc_orientation(org: pg.Rect, dst: pg.Rect) -> tuple[float, float]:
     """
     x_diff, y_diff = dst.centerx-org.centerx, dst.centery-org.centery
     norm = math.sqrt(x_diff**2+y_diff**2)
+    if norm == 0:
+        return 0.0, 1.0
     return x_diff/norm, y_diff/norm
 
 
@@ -138,6 +140,7 @@ class Bomb(pg.sprite.Sprite):
         self.rect.centerx = emy.rect.centerx
         self.rect.centery = emy.rect.centery+emy.rect.height//2
         self.speed = 6
+        self.state = "active" # 追加機能3
 
     def update(self):
         """
@@ -147,7 +150,6 @@ class Bomb(pg.sprite.Sprite):
         self.rect.move_ip(self.speed*self.vx, self.speed*self.vy)
         if check_bound(self.rect) != (True, True):
             self.kill()
-        self.state = "active" # 追加機能3
 
 
 class Beam(pg.sprite.Sprite):
@@ -205,8 +207,6 @@ class NeoBeam:
         #ステップを求める.範囲÷ビーム数-1(一段目は数えない)
         step = 100 // (self.num-1)
         return [Beam(self.bird, angle) for angle in range(-50, +51, step)]
-
-        self.state = "active" # 追加機能3
 
 
 class Explosion(pg.sprite.Sprite):
