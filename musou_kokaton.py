@@ -166,6 +166,8 @@ class Beam(pg.sprite.Sprite):
         if check_bound(self.rect) != (True, True):
             self.kill()
 
+        self.state = "active" # 追加機能3
+
 
 class Explosion(pg.sprite.Sprite):
     """
@@ -242,6 +244,30 @@ class Score:
         screen.blit(self.image, self.rect)
 
 
+class EMP:
+    """
+    電磁パルスに関するクラス
+    引数： 敵機グループ、爆弾グループ、画面Surface
+    """
+    def __init__(self, emys: pg.sprite.Group, bombs: pg.sprite.Group,screen: pg.Surface):
+        # 敵機
+        for emy in emys:
+            emy.interval = float("inf") # 爆弾投下しなくなる
+            emy.image = pg.transform.laplacian(emy.image)
+
+        # 爆弾
+        for bomb in bombs:
+            bomb.speed /= 2
+            bomb.state = "inactive"
+
+        # 画面
+        self.image = pg.Surface(screen.get_size())
+        self.image.fill((255, 255, 0))
+        self.image.set_alpha(128)
+        self.rect = self.image.get_rect()
+        self.start_time = pg.time.get_ticks()
+
+
 def main():
     pg.display.set_caption("真！こうかとん無双")
     screen = pg.display.set_mode((WIDTH, HEIGHT))
@@ -254,6 +280,8 @@ def main():
     exps = pg.sprite.Group()
     emys = pg.sprite.Group()
 
+    emp = None
+
     tmr = 0
     clock = pg.time.Clock()
     while True:
@@ -263,6 +291,12 @@ def main():
                 return 0
             if event.type == pg.KEYDOWN and event.key == pg.K_SPACE:
                 beams.add(Beam(bird))
+
+            # 追加機能3
+            if event.type == pg.KEYDOWN and event.key == pg.K_e:
+                if score.value > 20:
+                    score.value -= 20
+                    emp = EMP(emys, bombs, screen)
         screen.blit(bg_img, [0, 0])
 
         if tmr%200 == 0:  # 200フレームに1回，敵機を出現させる
@@ -283,6 +317,8 @@ def main():
             score.value += 1  # 1点アップ
 
         for bomb in pg.sprite.spritecollide(bird, bombs, True):  # こうかとんと衝突した爆弾リスト
+            if bomb.state == "inactive":
+                continue
             bird.change_img(8, screen)  # こうかとん悲しみエフェクト
             score.update(screen)
             pg.display.update()
@@ -299,6 +335,12 @@ def main():
         exps.update()
         exps.draw(screen)
         score.update(screen)
+
+        # 追加機能3：EMPの黄色い画面を約0.05秒表示
+        if emp is not None:
+            if pg.time.get_ticks()-emp.start_time < 50:
+                screen.blit(emp.image, emp.rect)
+
         pg.display.update()
         tmr += 1
         clock.tick(50)
