@@ -135,6 +135,7 @@ class Bomb(pg.sprite.Sprite):
         self.rect.move_ip(self.speed*self.vx, self.speed*self.vy)
         if check_bound(self.rect) != (True, True):
             self.kill()
+        self.state = "active" # 追加機能3
 
 
 class Beam(pg.sprite.Sprite):
@@ -168,7 +169,7 @@ class Beam(pg.sprite.Sprite):
         self.rect.move_ip(self.speed*self.vx, self.speed*self.vy)
         if check_bound(self.rect) != (True, True):
             self.kill()
-        self.state = "active" # 追加機能3
+        
 
 class NeoBeam:
     """
@@ -348,12 +349,29 @@ class EMP:
         self.rect = self.image.get_rect()
         self.start_time = pg.time.get_ticks()
 
+class Life:
+    def __init__(self, num):
+        self.num = num
+        self.image = pg.Surface((40, 40), pg.SRCALPHA)
+        points = [
+            (16*math.sin(t/100)**3+20,-(13*math.cos(t/100)-5*math.cos(2*t/100)-2*math.cos(3*t/100)-math.cos(4*t/100)) +20)
+            for t in range(0, 628)
+        ]
+        pg.draw.polygon(self.image, (255, 0, 0), points)
+
+    def update(self, screen):
+        for i in range(self.num):
+            x = WIDTH - 70 - (self.num - 1 - i) * 40
+            y = HEIGHT - 70
+            screen.blit(self.image, (x, y))
+
 
 def main():
     pg.display.set_caption("真！こうかとん無双")
     screen = pg.display.set_mode((WIDTH, HEIGHT))
     bg_img = pg.image.load(f"fig/pg_bg.png")
     score = Score()
+    life = Life(3)
 
     bird = Bird(3, (900, 400))
     bombs = pg.sprite.Group()
@@ -412,11 +430,21 @@ def main():
         for bomb in pg.sprite.spritecollide(bird, bombs, True):  # こうかとんと衝突した爆弾リスト
             if bomb.state == "inactive":
                 continue
-            bird.change_img(8, screen)  # こうかとん悲しみエフェクト
-            score.update(screen)
-            pg.display.update()
-            time.sleep(2)
-            return
+            life.num -= 1
+            if life.num <= 0:
+                bird.change_img(8, screen)  # こうかとん悲しみエフェクト
+                score.update(screen)
+                life.update(screen)
+                pg.display.update()
+                time.sleep(2)
+                return
+            
+
+            # bird.change_img(8, screen)  # こうかとん悲しみエフェクト
+            # score.update(screen)
+            # pg.display.update()
+            # time.sleep(2)
+            # return
 
         bird.update(key_lst, screen)
         beams.update()
@@ -436,6 +464,7 @@ def main():
             if pg.time.get_ticks()-emp.start_time < 50:
                 screen.blit(emp.image, emp.rect)
 
+        life.update(screen)
         pg.display.update()
         tmr += 1
         clock.tick(50)
